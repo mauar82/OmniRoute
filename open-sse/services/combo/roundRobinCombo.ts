@@ -9,6 +9,7 @@ import {
   isModelLocked,
   recordProviderSuccess,
 } from "../accountFallback.ts";
+import { isAnthropicRequestScopedCreditRejection } from "../accountFallback/anthropicScopedCredit.ts";
 import {
   errorResponse,
   unavailableResponse,
@@ -1235,7 +1236,9 @@ export async function handleRoundRobinCombo({
                       : undefined,
                 }
               : undefined;
-          const scopedFailure = isScopedFailure(result, errorText, structuredError);
+          const scopedFailure =
+            isAnthropicRequestScopedCreditRejection(provider, result.status, errorText) ||
+            isScopedFailure(result, errorText, structuredError);
           const fallbackResult = checkFallbackError(
             result.status,
             errorText,

@@ -9,6 +9,7 @@ import {
 import { isSubscriptionQuotaText } from "./quotaTextCooldowns.ts";
 import { isProviderSafetyRefusalBody } from "../utils/providerSafety.ts";
 import { isModelScopedAccessDenial } from "./accountFallback/modelScopedAccessDenial.ts";
+import { isAnthropicRequestScopedCreditRejection } from "./accountFallback/anthropicScopedCredit.ts";
 import { getProviderCategory, getRegistryEntry } from "../config/providerRegistry.ts";
 
 // Terminal stop signals where an empty content payload is still a legitimate,
@@ -439,6 +440,13 @@ export function classifyProviderError(
     isProviderSafetyRefusalBody(statusCode, responseBody)
   ) {
     return PROVIDER_ERROR_TYPES.PROVIDER_SAFETY_REFUSAL;
+  }
+
+  // Per-request billing verdict on a funded Anthropic key — see
+  // isAnthropicRequestScopedCreditRejection. Must precede the credits check below,
+  // whose QUOTA_EXHAUSTED makes chatCore park the whole connection as credits_exhausted.
+  if (isAnthropicRequestScopedCreditRejection(provider, statusCode, bodyStr)) {
+    return null;
   }
 
   if (

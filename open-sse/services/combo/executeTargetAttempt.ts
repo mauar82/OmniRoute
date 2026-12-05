@@ -53,6 +53,7 @@ import { resolveReasoningBufferedMaxTokens, toPositiveInteger } from "../reasoni
 import { parseModel } from "../model.ts";
 import { getNextComboFamilyFallback } from "../modelFamilyFallbackPolicy.ts";
 import type { ProviderProfile } from "../accountFallback.ts";
+import { isAnthropicRequestScopedCreditRejection } from "../accountFallback/anthropicScopedCredit.ts";
 import {
   MAX_FALLBACK_WAIT_MS,
   classifyQualityFailure,
@@ -922,6 +923,7 @@ export async function executeTargetAttempt(
     // not decide whether fallback happens, including for generic 400 responses.
     const scopedFailure =
       (provider === "muse-code" && isMusePolicyRefusal(result.status, errorText)) ||
+      isAnthropicRequestScopedCreditRejection(provider, result.status, errorText) ||
       isScopedFailure(result, errorText, structuredError);
 
     // #8375: input-bound request-scoped failures (context_length_exceeded) are

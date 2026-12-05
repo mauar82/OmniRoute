@@ -126,6 +126,7 @@ import { copilotRejectionFlag, lockCopilotModelNotSupported } from "./copilotMod
 import { isSharedWalletCredits402 } from "@omniroute/open-sse/services/accountFallback/sharedWalletCredits.ts";
 import { resolveAvalancheCooldownMs } from "@omniroute/open-sse/services/accountFallback/antiAvalanche.ts";
 import { isModelScopedAccessDenial } from "@omniroute/open-sse/services/accountFallback/modelScopedAccessDenial.ts";
+import { isAnthropicRequestScopedCreditRejection } from "@omniroute/open-sse/services/accountFallback/anthropicScopedCredit.ts";
 import { isModelUnsupported401 } from "@omniroute/open-sse/services/accountFallback/perModelFailureScope.ts";
 import { postOutputFailureReachesLockout } from "@omniroute/open-sse/services/accountFallback/postOutputFailureStreak.ts";
 import { isOpencodeFreeTierRefusalForProvider } from "@omniroute/open-sse/executors/opencodeGeoBlock.ts";
@@ -2693,6 +2694,24 @@ export async function markAccountUnavailable(
       log.info(
         "AUTH",
         `${connectionId.slice(0, 8)} request-shape ${status} — no cooldown: ${String(errorText).slice(0, 120)}`
+      );
+      return { shouldFallback: true, cooldownMs: 0 };
+    }
+
+    // Anthropic refused to bill THIS request against the org's credits (e.g. Max-plan API
+    // credits exclude Claude Code traffic) — the key is funded and keeps serving other
+    // requests. Parking it as credits_exhausted (via the raw-text check in
+    // resolveTerminalConnectionStatus) took the only Anthropic key down for every client.
+    if (isAnthropicRequestScopedCreditRejection(provider, status, errorText)) {
+      updateProviderConnection(connectionId, {
+        lastErrorType: "request_scoped_credit_rejection",
+        lastError: String(errorText).slice(0, 500),
+        lastErrorAt: new Date().toISOString(),
+        errorCode: status,
+      }).catch(() => {});
+      log.info(
+        "AUTH",
+        `${connectionId.slice(0, 8)} anthropic request-scoped credit rejection ${status} — no cooldown, connection stays active`
       );
       return { shouldFallback: true, cooldownMs: 0 };
     }

@@ -133,6 +133,7 @@ import { resolveApiKeyForbiddenFallback } from "./accountFallback/nonRetryableUp
 import * as exactModelLock from "./accountFallback/exactModelLock.ts";
 import { isCreditsExhaustedWithSharedWallet } from "./accountFallback/sharedWalletCredits.ts";
 import { CREDITS_EXHAUSTED_SIGNALS } from "./accountFallback/creditExhaustionSignals.ts";
+import { isAnthropicRequestScopedCreditRejection } from "./accountFallback/anthropicScopedCredit.ts";
 export { CREDITS_EXHAUSTED_SIGNALS } from "./accountFallback/creditExhaustionSignals.ts";
 import { isMistralAmbiguous401 } from "./accountFallback/mistralAmbiguousAuth.ts";
 import { isRegisteredFeatureFlagEnabled } from "../utils/registeredFeatureFlag.ts";
@@ -1894,6 +1895,17 @@ export function checkFallbackError(
       shouldFallback: false,
       cooldownMs: 0,
       reason: "invalid_previous_response_binding",
+      skipProviderBreaker: true,
+    };
+  }
+
+  // Anthropic billed-request verdict, not an empty wallet (see anthropicScopedCredit.ts):
+  // fall back for THIS request only — no cooldown, no credits_exhausted, no breaker hit.
+  if (isAnthropicRequestScopedCreditRejection(provider, status, errorText)) {
+    return {
+      shouldFallback: true,
+      cooldownMs: 0,
+      reason: "request_scoped_credit_rejection",
       skipProviderBreaker: true,
     };
   }
